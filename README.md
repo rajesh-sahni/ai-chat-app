@@ -70,7 +70,6 @@ A modern MERN stack web application featuring Google Sign-In authentication, AI-
 │   ├── package.json        # Frontend dependencies
 │   └── env.example         # Environment variables template
 ├── README.md               # This file
-└── SETUP.md               # Detailed setup guide
 ```
 
 ## 🚀 Quick Start
