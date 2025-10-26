@@ -34,8 +34,18 @@ api.interceptors.response.use(
 
 export const authService = {
   googleSignIn: async (googleData) => {
-    const response = await api.post("/auth/google-signin", googleData);
-    return response.data;
+    try {
+      console.log("authService.googleSignIn - sending:", googleData);
+      const response = await api.post("/auth/google-signin", googleData);
+      console.log("authService.googleSignIn - response:", response.data);
+      return response.data;
+    } catch (err) {
+      console.error(
+        "authService.googleSignIn - error:",
+        err.response?.data || err.message || err
+      );
+      throw err;
+    }
   },
 
   verifyToken: async (token) => {

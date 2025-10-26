@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 import "./Login.css";
 
 const Login = () => {
@@ -7,39 +8,12 @@ const Login = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    // Load Google Identity Services script
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    document.head.appendChild(script);
-
-    script.onload = () => {
-      if (window.google) {
-        window.google.accounts.id.initialize({
-          client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
-          callback: handleGoogleResponse,
-        });
-      }
-    };
-
-    return () => {
-      // Cleanup script on unmount
-      const existingScript = document.querySelector(
-        'script[src="https://accounts.google.com/gsi/client"]'
-      );
-      if (existingScript) {
-        document.head.removeChild(existingScript);
-      }
-    };
-  }, []);
-
   const handleGoogleResponse = async (response) => {
     setLoading(true);
     setError("");
 
     try {
+      console.log("Google credential response:", response);
       // Decode the JWT token to get user info
       const payload = JSON.parse(atob(response.credential.split(".")[1]));
 
@@ -51,25 +25,76 @@ const Login = () => {
       };
 
       const result = await login(googleData);
+      console.log("login result:", result);
 
       if (!result.success) {
         setError(result.error || "Login failed. Please try again.");
+      } else {
+        // Navigate to the main page after successful login
+        navigate("/");
       }
     } catch (error) {
-      setError("An unexpected error occurred. Please try again.");
+      // Show a helpful error message and log details to console for debugging
+      setError(
+        error?.response?.data?.error ||
+          error?.message ||
+          "An unexpected error occurred. Please try again."
+      );
       console.error("Login error:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleSignIn = () => {
-    if (window.google) {
-      window.google.accounts.id.prompt();
-    } else {
-      setError("Google Sign-In is not available. Please refresh the page.");
-    }
-  };
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    // Load Google Identity Services script
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+
+    script.onload = () => {
+      if (window.google && process.env.REACT_APP_GOOGLE_CLIENT_ID) {
+        window.google.accounts.id.initialize({
+          client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
+          callback: handleGoogleResponse,
+        });
+
+        // Render the button
+        window.google.accounts.id.renderButton(
+          document.getElementById("google-signin-button"),
+          {
+            theme: "outline",
+            size: "large",
+            width: "100%",
+            text: "signin_with",
+          }
+        );
+      } else {
+        console.error("Google Client ID is not configured");
+        setError("Google Sign-In is not configured properly.");
+      }
+    };
+
+    script.onerror = () => {
+      setError(
+        "Failed to load Google Sign-In. Please check your internet connection."
+      );
+    };
+
+    return () => {
+      // Cleanup script on unmount
+      const existingScript = document.querySelector(
+        'script[src="https://accounts.google.com/gsi/client"]'
+      );
+      if (existingScript) {
+        document.head.removeChild(existingScript);
+      }
+    };
+  }, [login, navigate]);
 
   return (
     <div className="login-container">
@@ -81,14 +106,14 @@ const Login = () => {
 
         {error && <div className="error-message">{error}</div>}
 
+        {loading && (
+          <div style={{ textAlign: "center", margin: "20px 0" }}>
+            Signing in...
+          </div>
+        )}
+
         <div className="login-content">
-          <button
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            className="google-login-button"
-          >
-            {loading ? "Signing in..." : "Sign in with Google"}
-          </button>
+          <div id="google-signin-button"></div>
         </div>
 
         <div className="login-footer">

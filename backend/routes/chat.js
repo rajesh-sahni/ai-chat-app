@@ -5,9 +5,16 @@ const authenticateToken = require("../middleware/auth");
 
 const router = express.Router();
 
-// Initialize OpenAI
+// Initialize OpenAI (validate key presence)
+const OPENAI_KEY = process.env.OPENAI_API_KEY;
+if (!OPENAI_KEY) {
+  console.error(
+    "OPENAI_API_KEY is not set. Please set OPENAI_API_KEY in config.env or environment variables."
+  );
+}
+
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: OPENAI_KEY,
 });
 
 // Chat endpoint
@@ -67,6 +74,18 @@ router.post("/send-message", authenticateToken, async (req, res) => {
   } catch (error) {
     console.error("Chat error:", error);
 
+    // Provide a clear response for invalid API keys
+    if (
+      error?.code === "invalid_api_key" ||
+      error?.error?.code === "invalid_api_key" ||
+      error?.status === 401
+    ) {
+      return res.status(401).json({
+        error:
+          "Invalid OpenAI API key. Please check your OPENAI_API_KEY (get a key at https://platform.openai.com/account/api-keys).",
+      });
+    }
+
     if (error.code === "insufficient_quota") {
       return res
         .status(429)
@@ -74,11 +93,9 @@ router.post("/send-message", authenticateToken, async (req, res) => {
     }
 
     if (error.code === "rate_limit_exceeded") {
-      return res
-        .status(429)
-        .json({
-          error: "Rate limit exceeded. Please slow down your requests.",
-        });
+      return res.status(429).json({
+        error: "Rate limit exceeded. Please slow down your requests.",
+      });
     }
 
     res
@@ -88,4 +105,3 @@ router.post("/send-message", authenticateToken, async (req, res) => {
 });
 
 module.exports = router;
-
